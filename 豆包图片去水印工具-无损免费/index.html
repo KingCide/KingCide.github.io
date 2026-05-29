@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 7.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/kc32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/kc16.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"keyc.top","root":"/","scheme":"Mist","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"post","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}}};
+  </script>
+
+  <meta name="description" content="豆包图片去水印工具的开发过程，包括使用方式、去水印原理、浏览器跨域限制、Cloudflare Workers 部署和调试实践。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="豆包图片去水印工具-无损免费">
+<meta property="og:url" content="https://keyc.top/%E8%B1%86%E5%8C%85%E5%9B%BE%E7%89%87%E5%8E%BB%E6%B0%B4%E5%8D%B0%E5%B7%A5%E5%85%B7-%E6%97%A0%E6%8D%9F%E5%85%8D%E8%B4%B9/index.html">
+<meta property="og:site_name" content="Kc&#39;s Blog">
+<meta property="og:description" content="豆包图片去水印工具的开发过程，包括使用方式、去水印原理、浏览器跨域限制、Cloudflare Workers 部署和调试实践。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://typora-kc.oss-cn-chengdu.aliyuncs.com/image/image-20260530021428748.png">
+<meta property="article:published_time" content="2026-05-29T17:47:00.000Z">
+<meta property="article:modified_time" content="2026-05-29T18:49:35.008Z">
+<meta property="article:author" content="KingCide">
+<meta property="article:tag" content="Serverless">
+<meta property="article:tag" content="JavaScript">
+<meta property="article:tag" content="Cloudflare">
+<meta property="article:tag" content="Canvas">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://typora-kc.oss-cn-chengdu.aliyuncs.com/image/image-20260530021428748.png">
+
+<link rel="canonical" href="https://keyc.top/%E8%B1%86%E5%8C%85%E5%9B%BE%E7%89%87%E5%8E%BB%E6%B0%B4%E5%8D%B0%E5%B7%A5%E5%85%B7-%E6%97%A0%E6%8D%9F%E5%85%8D%E8%B4%B9/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>豆包图片去水印工具-无损免费 | Kc's Blog</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+<link rel="alternate" href="/atom.xml" title="Kc's Blog" type="application/atom+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">Kc's Blog</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+      <p class="site-subtitle" itemprop="description">乐极生悲，否极泰来 | 灵魂的渴望是命运的先知</p>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a>
+
+  </li>
+        <li class="menu-item menu-item-music">
+
+    <a href="/music/" rel="section"><i class="fa fa-music fa-fw"></i>音乐</a>
+
+  </li>
+        <li class="menu-item menu-item-cv">
+
+    <a href="/cv/" rel="section"><i class="fa fa-graduation-cap fa-fw"></i>简历</a>
+
+  </li>
+        <li class="menu-item menu-item-thoughts">
+
+    <a href="/thoughts/" rel="section"><i class="fa fa-comment fa-fw"></i>碎碎念</a>
+
+  </li>
+        <li class="menu-item menu-item-others">
+
+    <a href="/others/" rel="section"><i class="fa fa-ellipsis-h fa-fw"></i>其他</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://keyc.top/%E8%B1%86%E5%8C%85%E5%9B%BE%E7%89%87%E5%8E%BB%E6%B0%B4%E5%8D%B0%E5%B7%A5%E5%85%B7-%E6%97%A0%E6%8D%9F%E5%85%8D%E8%B4%B9/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="KingCide">
+      <meta itemprop="description" content="Kc 的个人技术博客，记录计算机网络、AI、Serverless、云计算等学习笔记与项目实践，以及读书感悟和生活随想。">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Kc's Blog">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          豆包图片去水印工具-无损免费
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+              
+
+              <time title="创建时间：2026-05-30 01:47:00 / 修改时间：02:49:35" itemprop="dateCreated datePublished" datetime="2026-05-30T01:47:00+08:00">2026-05-30</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分类于</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/%E5%AD%A6%E4%B9%A0%E5%8D%B0%E8%AE%B0/" itemprop="url" rel="index"><span itemprop="name">学习印记</span></a>
+                </span>
+            </span>
+
+          
+            <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv" style="display: none;">
+              <span class="post-meta-item-icon">
+                <i class="fa fa-eye"></i>
+              </span>
+              <span class="post-meta-item-text">阅读次数：</span>
+              <span id="busuanzi_value_page_pv"></span>
+            </span>
+            <div class="post-description">豆包图片去水印工具的开发过程，包括使用方式、去水印原理、浏览器跨域限制、Cloudflare Workers 部署和调试实践。</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <link rel="stylesheet" type="text/css" href="https://fastly.jsdelivr.net/hint.css/2.4.1/hint.min.css"><p>公益免费豆包照片去水印工具：<a target="_blank" rel="noopener" href="https://doubao.keyc.top/">https://doubao.keyc.top/</a></p>
+<p>只需要点击豆包照片对话下的<strong>分享</strong>按钮，然后<strong>复制链接</strong>到这个网站，下载需要的图片即可。</p>
+<span id="more"></span>
+
+<img src="https://typora-kc.oss-cn-chengdu.aliyuncs.com/image/image-20260530021428748.png" alt="image-20260530021428748" style="zoom:33%;" />
+
+<h2 id="这个工具能做什么"><a href="#这个工具能做什么" class="headerlink" title="这个工具能做什么"></a>这个工具能做什么</h2><p>这个工具面向豆包 AI 生成的图片，解决水印问题。主要特点是：</p>
+<ol>
+<li>默认使用 PNG 导出，可以保留透明背景。也支持JPEG/WebP格式，画质也很好，占用空间更小。</li>
+<li>对原始照片画质没有任何损伤，核心操作是像素级复制，不是AI去水印。</li>
+<li>支持电脑端和手机端分享链接。</li>
+</ol>
+<h2 id="使用方法"><a href="#使用方法" class="headerlink" title="使用方法"></a>使用方法</h2><p>使用流程如下：</p>
+<ol>
+<li>在电脑或手机端打开豆包。</li>
+<li>点击照片下方的分享按钮。</li>
+<li>选择要分享的对话。</li>
+<li>复制分享链接。</li>
+<li>打开工具网页。</li>
+<li>把链接粘贴到输入框。</li>
+<li>点击解析。</li>
+<li>选择图片下载。</li>
+</ol>
+<p>如果图片比较大，下载可能需要点时间。</p>
+<h2 id="支持的图片格式"><a href="#支持的图片格式" class="headerlink" title="支持的图片格式"></a>支持的图片格式</h2><p>工具默认导出 PNG。原因是 PNG 是无损格式，而且支持透明背景。对于抠图、透明底图，这一点很重要。</p>
+<p>也可以手动切换为 JPEG 或 WebP：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">PNG：无损，保留透明背景</span><br><span class="line">JPEG：体积较小，不支持透明背景</span><br><span class="line">WebP：体积较小，适合压缩后使用</span><br></pre></td></tr></table></figure>
+
+<p>PNG 模式下不显示质量滑杆，因为 PNG 导出时质量参数没有实际意义。切换到 JPEG 或 WebP 后，质量滑杆才会出现，默认值是 100。</p>
+<h2 id="做完之后的效果"><a href="#做完之后的效果" class="headerlink" title="做完之后的效果"></a>做完之后的效果</h2><p>目前工具已经支持：</p>
+<ol>
+<li>豆包网页端分享链接。</li>
+<li>豆包手机端分享链接。</li>
+<li>多张图片解析。</li>
+<li>透明 PNG 下载。</li>
+<li>PNG、JPEG、WebP 导出。</li>
+<li>大图下载状态提示。</li>
+<li>前端 Canvas 合成。</li>
+<li>Cloudflare Workers 图片代理。</li>
+</ol>
+<h2 id="原理说明"><a href="#原理说明" class="headerlink" title="原理说明"></a>原理说明</h2><p>豆包生成图片后，接口里通常能拿到两类图片地址：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">image_pre_watermark</span><br><span class="line">image_dld_watermark</span><br></pre></td></tr></table></figure>
+
+<p>这两张图的水印位置不同。通常表现为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">preview 图：右下角干净，左上角有水印</span><br><span class="line">download 图：左上角干净，右下角有水印</span><br></pre></td></tr></table></figure>
+
+<p>所以可以这样处理：</p>
+<ol>
+<li>用 preview 图作为底图。</li>
+<li>清空左上 1/4 区域。</li>
+<li>把 download 图的左上 1/4 覆盖上去。</li>
+<li>导出最终图片。</li>
+</ol>
+<p>核心逻辑类似这样：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">ctx.<span class="title function_">drawImage</span>(previewImg, <span class="number">0</span>, <span class="number">0</span>, width, height);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> halfW = <span class="title class_">Math</span>.<span class="title function_">ceil</span>(width / <span class="number">2</span>);</span><br><span class="line"><span class="keyword">const</span> halfH = <span class="title class_">Math</span>.<span class="title function_">ceil</span>(height / <span class="number">2</span>);</span><br><span class="line"></span><br><span class="line">ctx.<span class="title function_">clearRect</span>(<span class="number">0</span>, <span class="number">0</span>, halfW, halfH);</span><br><span class="line">ctx.<span class="title function_">drawImage</span>(downloadImg, <span class="number">0</span>, <span class="number">0</span>, halfW, halfH, <span class="number">0</span>, <span class="number">0</span>, halfW, halfH);</span><br></pre></td></tr></table></figure>
+
+<p>这个方法的好处是图像主体区域没有经过压缩、修补、推测。只要两张源图本身分辨率一致，最终结果就可以保持原图细节。</p>
+<h2 id="为什么需要-Cloudflare-Workers"><a href="#为什么需要-Cloudflare-Workers" class="headerlink" title="为什么需要 Cloudflare Workers"></a>为什么需要 Cloudflare Workers</h2><p>浏览器有同源策略。普通网页可以显示跨域图片，但不能随便读取跨域图片的像素。如果把没有跨域授权的图片画进 Canvas，后续导出会失败。</p>
+<p>豆包图片真实地址在图片 CDN 上，工具页面运行在自己的网页域名下。浏览器直接读取图片会受到 CORS 限制。</p>
+<p>所以需要一个中间层：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">浏览器页面 -&gt; Cloudflare Worker -&gt; 图片 CDN</span><br></pre></td></tr></table></figure>
+
+<p>Worker 负责请求图片，再把图片返回给前端，并补上允许跨域读取的响应头。这样前端才能把图片画进 Canvas，然后导出文件。</p>
+<p>在这个工具里，Worker 主要负责三件事：</p>
+<ol>
+<li>接收豆包分享链接。</li>
+<li>调用豆包分享接口，提取图片地址。</li>
+<li>代理图片并添加 CORS 响应头。</li>
+</ol>
+<p>图片合成仍然在浏览器里完成。这样 Worker 不需要处理大图像素计算，服务端逻辑也比较轻。</p>
+<h2 id="豆包分享接口的差异"><a href="#豆包分享接口的差异" class="headerlink" title="豆包分享接口的差异"></a>豆包分享接口的差异</h2><p>一开始我尝试直接抓取豆包分享页 HTML。本地测试可以拿到完整页面数据，部署到 Cloudflare 后，接口返回的页面里没有图片信息。</p>
+<p>后来改成调用豆包前端自己使用的分享接口。</p>
+<p>网页端分享链接一般走：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/samantha/thread/share/snapshot/get</span><br></pre></td></tr></table></figure>
+
+<p>手机端分享链接一般走：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/alice/message/share/get</span><br></pre></td></tr></table></figure>
+
+<p>最终解析逻辑是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">w 开头链接：优先 snapshot 接口</span><br><span class="line">无前缀链接：优先 mobile 接口</span><br><span class="line">失败后：尝试另一个接口</span><br><span class="line">最后：尝试 HTML 解析</span><br></pre></td></tr></table></figure>
+
+<p>这样电脑端分享和手机端分享都可以兼容。</p>
+<h2 id="透明-PNG"><a href="#透明-PNG" class="headerlink" title="透明 PNG"></a>透明 PNG</h2><p>透明背景图片是一个比较典型的问题。一开始导出的透明图会变成黑底，原因是 Canvas 创建时关闭了 alpha 通道：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="title function_">getContext</span>(<span class="string">&quot;2d&quot;</span>, &#123; <span class="attr">alpha</span>: <span class="literal">false</span> &#125;)</span><br></pre></td></tr></table></figure>
+
+<p>修复方式是使用默认 Canvas：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> ctx = canvas.<span class="title function_">getContext</span>(<span class="string">&quot;2d&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<p>另外，覆盖左上角前需要先清空对应区域：</p>
+<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ctx.<span class="title function_">clearRect</span>(<span class="number">0</span>, <span class="number">0</span>, halfW, halfH);</span><br></pre></td></tr></table></figure>
+
+<p>这样可以保留透明区域，也能避免旧水印像素残留。</p>
+<h2 id="本地调试和部署"><a href="#本地调试和部署" class="headerlink" title="本地调试和部署"></a>本地调试和部署</h2><p>这个工具使用 Cloudflare Workers 部署。Cloudflare Workers 是一种 Serverless 平台，可以把 JavaScript 代码部署到 Cloudflare 边缘节点上运行。</p>
+<p>开发时主要用 Wrangler。安装依赖后，本地启动：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm run dev</span><br></pre></td></tr></table></figure>
+
+<p>启动后访问：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">http://localhost:8787</span><br></pre></td></tr></table></figure>
+
+<p>本地可以测试页面、接口、图片代理和 Canvas 合成。</p>
+<p>部署前检查：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm run check</span><br></pre></td></tr></table></figure>
+
+<p>部署：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">npm run deploy</span><br></pre></td></tr></table></figure>
+
+<p>整个过程不需要购买服务器，不需要配置 Nginx，也不需要手动申请证书。对于这种轻量工具，Serverless 的开发体验很直接：写代码、本地跑、命令部署。</p>
+<p>希望可以推进这种Serverless平台的发展，帮助更多个人开发更复杂服务并上线。</p>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Serverless/" rel="tag"># Serverless</a>
+              <a href="/tags/JavaScript/" rel="tag"># JavaScript</a>
+              <a href="/tags/Cloudflare/" rel="tag"># Cloudflare</a>
+              <a href="/tags/Canvas/" rel="tag"># Canvas</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/%E8%87%AA%E5%BB%BA-Tailscale-DERP-%E4%B8%AD%E7%BB%A7%E5%AE%9E%E8%B7%B5/" rel="prev" title="自建 Tailscale DERP 中继实践">
+      <i class="fa fa-chevron-left"></i> 自建 Tailscale DERP 中继实践
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%BF%99%E4%B8%AA%E5%B7%A5%E5%85%B7%E8%83%BD%E5%81%9A%E4%BB%80%E4%B9%88"><span class="nav-number">1.</span> <span class="nav-text">这个工具能做什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BD%BF%E7%94%A8%E6%96%B9%E6%B3%95"><span class="nav-number">2.</span> <span class="nav-text">使用方法</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%94%AF%E6%8C%81%E7%9A%84%E5%9B%BE%E7%89%87%E6%A0%BC%E5%BC%8F"><span class="nav-number">3.</span> <span class="nav-text">支持的图片格式</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%81%9A%E5%AE%8C%E4%B9%8B%E5%90%8E%E7%9A%84%E6%95%88%E6%9E%9C"><span class="nav-number">4.</span> <span class="nav-text">做完之后的效果</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8E%9F%E7%90%86%E8%AF%B4%E6%98%8E"><span class="nav-number">5.</span> <span class="nav-text">原理说明</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-Cloudflare-Workers"><span class="nav-number">6.</span> <span class="nav-text">为什么需要 Cloudflare Workers</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%B1%86%E5%8C%85%E5%88%86%E4%BA%AB%E6%8E%A5%E5%8F%A3%E7%9A%84%E5%B7%AE%E5%BC%82"><span class="nav-number">7.</span> <span class="nav-text">豆包分享接口的差异</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%80%8F%E6%98%8E-PNG"><span class="nav-number">8.</span> <span class="nav-text">透明 PNG</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9C%AC%E5%9C%B0%E8%B0%83%E8%AF%95%E5%92%8C%E9%83%A8%E7%BD%B2"><span class="nav-number">9.</span> <span class="nav-text">本地调试和部署</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">KingCide</p>
+  <div class="site-description" itemprop="description">Kc 的个人技术博客，记录计算机网络、AI、Serverless、云计算等学习笔记与项目实践，以及读书感悟和生活随想。</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">84</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">3</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+          
+        <span class="site-state-item-count">81</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/kingcide" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;kingcide" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:1659057796@qq.com" title="E-Mail → mailto:1659057796@qq.com" rel="noopener" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://space.bilibili.com/436691243" title="Bilibili → https:&#x2F;&#x2F;space.bilibili.com&#x2F;436691243" rel="noopener" target="_blank"><i class="fa-bilibili fa-fw"></i>Bilibili</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="/atom.xml" title="RSS → &#x2F;atom.xml"><i class="fa fa-rss fa-fw"></i>RSS</a>
+      </span>
+  </div>
+
+
+
+      </div>
+
+      
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">KingCide</span>
+</div>
+
+        
+<div class="busuanzi-count">
+  <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+    <span class="post-meta-item" id="busuanzi_container_site_uv" style="display: none;">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-divider">|</span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv" style="display: none;">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/muse.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+  <script defer src="/lib/three/three.min.js"></script>
+    <script defer src="/lib/three/three-waves.min.js"></script>
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+<script>
+document.querySelectorAll('.pdfobject-container').forEach(element => {
+  let url = element.dataset.target;
+  let pdfOpenParams = {
+    navpanes : 0,
+    toolbar  : 0,
+    statusbar: 0,
+    pagemode : 'thumbs',
+    view     : 'FitH'
+  };
+  let pdfOpenFragment = '#' + Object.entries(pdfOpenParams).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+  let fullURL = `/lib/pdf/web/viewer.html?file=${encodeURIComponent(url)}${pdfOpenFragment}`;
+
+  if (NexT.utils.supportsPDFs()) {
+    element.innerHTML = `<embed class="pdfobject" src="${url + pdfOpenFragment}" type="application/pdf" style="height: ${element.dataset.height};">`;
+  } else {
+    element.innerHTML = `<iframe src="${fullURL}" style="height: ${element.dataset.height};" frameborder="0"></iframe>`;
+  }
+});
+</script>
+
+
+
+
+  
+
+  
+      
+
+<script>
+  if (typeof MathJax === 'undefined') {
+    window.MathJax = {
+      loader: {
+          load: ['[tex]/mhchem'],
+        source: {
+          '[tex]/amsCd': '[tex]/amscd',
+          '[tex]/AMScd': '[tex]/amscd'
+        }
+      },
+      tex: {
+        inlineMath: {'[+]': [['$', '$']]},
+          packages: {'[+]': ['mhchem']},
+        tags: 'ams'
+      },
+      options: {
+        renderActions: {
+          findScript: [10, doc => {
+            document.querySelectorAll('script[type^="math/tex"]').forEach(node => {
+              const display = !!node.type.match(/; *mode=display/);
+              const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display);
+              const text = document.createTextNode('');
+              node.parentNode.replaceChild(text, node);
+              math.start = {node: text, delim: '', n: 0};
+              math.end = {node: text, delim: '', n: 0};
+              doc.math.push(math);
+            });
+          }, '', false],
+          insertedScript: [200, () => {
+            document.querySelectorAll('mjx-container').forEach(node => {
+              let target = node.parentNode;
+              if (target.nodeName.toLowerCase() === 'li') {
+                target.parentNode.classList.add('has-jax');
+              }
+            });
+          }, '', false]
+        }
+      }
+    };
+    (function () {
+      var script = document.createElement('script');
+      script.src = '//fastly.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+      script.defer = true;
+      document.head.appendChild(script);
+    })();
+  } else {
+    MathJax.startup.document.state(0);
+    MathJax.texReset();
+    MathJax.typeset();
+  }
+</script>
+
+    
+
+  
+
+</body>
+</html>
